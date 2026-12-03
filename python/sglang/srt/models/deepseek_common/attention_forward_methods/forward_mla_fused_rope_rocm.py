@@ -71,10 +71,10 @@ class DeepseekMLARocmForwardMixin:
         q_nope, q_pe = q.split([self.qk_nope_head_dim, self.qk_rope_head_dim], dim=-1)
 
         if _is_hip:
-            # TODO(haishaw): add bmm_fp8 to ROCm
+            # On HIP, w_kc is pre-scaled to bf16 at load time (see deepseek_weight_loader.py)
             q_nope_out = torch.bmm(
                 q_nope.to(torch.bfloat16).transpose(0, 1),
-                self.w_kc.to(torch.bfloat16) * self.w_scale,
+                self.w_kc,  # Already bf16 and pre-scaled
             )
         elif self.w_kc.dtype == torch.float8_e4m3fn:
             q_nope_val, q_nope_scale = per_tensor_quant_mla_fp8(
@@ -203,10 +203,10 @@ class DeepseekMLARocmForwardMixin:
         attn_output = attn_output.view(-1, self.num_local_heads, self.kv_lora_rank)
 
         if _is_hip:
-            # TODO(haishaw): add bmm_fp8 to ROCm
+            # On HIP, w_vc is pre-scaled to bf16 at load time (see deepseek_weight_loader.py)
             attn_bmm_output = torch.bmm(
                 attn_output.to(torch.bfloat16).transpose(0, 1),
-                self.w_vc.to(torch.bfloat16) * self.w_scale,
+                self.w_vc,  # Already bf16 and pre-scaled
             )
         elif self.w_vc.dtype == torch.float8_e4m3fn:
             attn_output_val, attn_output_scale = per_tensor_quant_mla_fp8(
