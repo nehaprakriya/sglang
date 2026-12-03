@@ -64,6 +64,7 @@ from sglang.srt.layers.quantization.compressed_tensors.schemes import (
 from sglang.srt.layers.quantization.fp8 import Fp8MoEMethod
 from sglang.srt.layers.quantization.fp8_utils import quantize_block_fp8_weight_to_mxfp4
 from sglang.srt.layers.quantization.modelopt_quant import ModelOptNvFp4FusedMoEMethod
+from sglang.srt.layers.quantization.mxfp4 import Mxfp4MoEMethod
 from sglang.srt.layers.quantization.unquant import UnquantizedFusedMoEMethod
 from sglang.srt.model_executor.runner_backend_utils.tc_piecewise_cuda_graph import (
     get_tc_piecewise_forward_context,
@@ -398,6 +399,10 @@ class FusedMoE(torch.nn.Module):
                 and not getattr(
                     self.quant_method, "_moe_runner_backend", get_moe_runner_backend()
                 ).is_marlin()
+            )
+            or (
+                isinstance(self.quant_method, Mxfp4MoEMethod)
+                and get_moe_runner_backend().is_aiter()
             )
             or (
                 isinstance(self.quant_method, Fp8MoEMethod)
