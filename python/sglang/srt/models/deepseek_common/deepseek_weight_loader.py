@@ -660,14 +660,17 @@ class DeepseekV2WeightLoaderMixin:
                     )
                     if _is_hip:
                         self_attn.w_scale *= 2.0
-                # XXX (MUSA): Remove this after adding FP8 support in bmm kernel on MUSA
-                if _is_musa and w.dtype == torch.float8_e4m3fn:
+                # XXX (MUSA/HIP): Remove after adding FP8 support in bmm kernel on MUSA/HIP
+                # Pre-scale fp8 weights to bf16 at load time to avoid per-forward conversion and scaling
+                if (_is_musa or _is_hip) and w.dtype == torch.float8_e4m3fn:
                     self_attn.w_kc = (
                         self_attn.w_kc.to(torch.bfloat16) * self_attn.w_scale
                     )
                     self_attn.w_vc = (
                         self_attn.w_vc.to(torch.bfloat16) * self_attn.w_scale
                     )
+                    # Reset w_scale to 1.0 since it's now baked into the weights
+                    self_attn.w_scale = 1.0
             else:
                 num_tiles_k = self_attn.qk_nope_head_dim // weight_block_size[1]
                 num_tiles_n = self_attn.v_head_dim // weight_block_size[0]
